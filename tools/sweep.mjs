@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Moves the entire balance of OLD_PRIVATE_KEY's account to a destination.
+ * Forwards an account's entire balance to another address.
  *
- * Testnet gas tokens only: this exists because the original deployer key is
- * being retired and its remaining balance would otherwise be stranded.
- * The transfer is sized to leave exactly zero, so nothing is left behind.
+ * Testnet gas tokens only. Used to move a faucet claim from a throwaway address
+ * onto the registry owner, which is the only account allowed to write records.
+ * The transfer is sized to leave the source at zero.
  *
  * Usage:
- *   node sweep.mjs --to 0x.. [--dry-run]
+ *   node sweep.mjs --to 0x.. [--from-key FAUCET_PRIVATE_KEY] [--dry-run]
  */
 import { config as loadEnv } from "dotenv";
 import { fileURLToPath } from "node:url";
@@ -30,12 +30,13 @@ async function main() {
   const dryRun = process.argv.includes("--dry-run");
 
   if (!to || !isAddress(to)) throw new Error("Pass a valid --to 0x..");
-  if (!process.env.OLD_PRIVATE_KEY) {
-    throw new Error("OLD_PRIVATE_KEY is not set in .env");
+  const keyVar = arg("from-key", "FAUCET_PRIVATE_KEY");
+  if (!process.env[keyVar]) {
+    throw new Error(`${keyVar} is not set in .env`);
   }
 
   const rpcUrl = process.env.CELO_SEPOLIA_RPC_URL ?? "https://forno.celo-sepolia.celo-testnet.org";
-  const account = privateKeyToAccount(process.env.OLD_PRIVATE_KEY);
+  const account = privateKeyToAccount(process.env[keyVar]);
 
   const probe = createPublicClient({ transport: http(rpcUrl) });
   const chainId = await probe.getChainId();
